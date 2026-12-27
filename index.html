@@ -55,7 +55,7 @@
   .hud{
     position:sticky;top:0;z-index:20;background:var(--panel);border:2px solid var(--line);
     border-radius:16px;box-shadow:var(--shadow);padding:10px 14px 12px;margin-bottom:12px;
-    display:grid;grid-template-columns:1.1fr 1.4fr 1.4fr;gap:6px 22px;align-items:end;
+    display:grid;grid-template-columns:1.1fr 1.3fr 1.3fr 1fr;gap:6px 22px;align-items:end;
   }
   .gauge-label{display:flex;justify-content:space-between;font-size:12px;font-weight:900;color:var(--sub);margin-bottom:4px}
   .gauge-label .val{color:var(--ink);font-size:13px}
@@ -69,6 +69,9 @@
   .track .needle.good{background:var(--green)}
   .track .needle.bad{background:var(--red)}
   .track .center-mark{position:absolute;left:50%;top:0;bottom:0;width:2px;margin-left:-1px;background:var(--sub);opacity:.5}
+  .track .fill.dura{background:linear-gradient(90deg,#1d9e6c,#57c98a)}
+  .track .fill.dura.warn{background:linear-gradient(90deg,#d98a1d,#f2b13c)}
+  .track .fill.dura.danger{background:linear-gradient(90deg,#b02a2a,#e05252)}
   .status{
     grid-column:1/-1;text-align:center;font-weight:900;font-size:17px;min-height:26px;
     font-family:"Shippori Mincho","Hiragino Mincho ProN",serif;letter-spacing:.02em;
@@ -99,7 +102,7 @@
   .panel h2{font-size:15px;margin:18px 0 8px}
   .howto{margin:0;padding-left:1.3em;font-size:14px;line-height:1.9;color:var(--ink)}
   .howto b{color:var(--gold)}
-  .stats{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-top:6px}
+  .stats{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:6px}
   .stat{background:var(--chip);border-radius:12px;padding:8px 4px;text-align:center}
   .stat .n{font-size:20px;font-weight:900;display:block}
   .stat .t{font-size:11px;color:var(--sub);font-weight:700}
@@ -122,6 +125,8 @@
     font-family:"Shippori Mincho","Hiragino Mincho ProN",serif;font-weight:800;
     font-size:40px;margin:0;color:var(--gold);letter-spacing:.08em;
   }
+  .clear-card.broken-card{border-color:var(--red)}
+  .clear-card .big.broken{color:var(--red)}
   .clear-card .rank{font-size:19px;font-weight:900;margin:6px 0 2px}
   .clear-card .detail{color:var(--sub);font-size:14px;line-height:1.8;margin:4px 0 14px}
   .clear-card .btns{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
@@ -132,7 +137,7 @@
   @media (max-width:820px){
     .layout{grid-template-columns:1fr}
     .hud{grid-template-columns:1fr 1fr;gap:4px 14px;padding:8px 12px 10px}
-    .hud .prog{grid-column:1/-1}
+    .hud .prog,.hud .dura-wrap{grid-column:1/-1}
     .status{font-size:15px;min-height:23px}
     canvas#game{aspect-ratio:3/3.6;max-height:66vh}
     .controls button{font-size:14px;padding:12px 2px}
@@ -164,6 +169,10 @@
       <div class="gauge-label"><span>引く速さ</span><span class="val" id="spdVal">緑ゾーンで引こう</span></div>
       <div class="track"><div class="zone" id="spdZone"></div><div class="needle" id="spdNeedle"></div></div>
     </div>
+    <div class="dura-wrap">
+      <div class="gauge-label"><span>剣の耐久</span><span class="val" id="duraVal">丈夫</span></div>
+      <div class="track"><div class="fill dura" id="duraFill" style="width:100%"></div></div>
+    </div>
     <div class="status" id="status" aria-live="polite">柄をつかんで、上へ引っぱろう</div>
   </section>
 
@@ -179,6 +188,16 @@
             <div class="btns">
               <button type="button" id="againBtn">もう一度</button>
               <button type="button" class="primary" id="nextBtn">次のレベルへ ▶</button>
+            </div>
+          </div>
+        </div>
+        <div class="clear" id="breakOverlay">
+          <div class="clear-card broken-card">
+            <p class="big broken">折れた…</p>
+            <p class="rank">伝説の剣が、まっぷたつ</p>
+            <p class="detail" id="breakDetail"></p>
+            <div class="btns">
+              <button type="button" class="primary" id="breakAgainBtn">もう一度挑戦</button>
             </div>
           </div>
         </div>
@@ -200,6 +219,7 @@
         <li>左右にずらすと<b>剣の角度</b>が変わる。岩の隙間（緑ゾーン）に合わせよう</li>
         <li><b>引く速さ</b>も大事。遅すぎると進まず、速すぎると食い込む</li>
         <li>抜けるにつれて隙間の向きが変わる。ゲージを見ながら角度を合わせ続けよう</li>
+        <li>引っかかったまま<b>無理に引っぱると剣が折れる</b>。耐久ゲージが減ったら、一度手をゆるめて角度を合わせ直そう</li>
       </ol>
       <p class="desc">キーボードでも遊べます：← → で傾ける、↑ 長押しで引っぱる。</p>
       <h2>記録</h2>
@@ -207,6 +227,7 @@
         <div class="stat"><span class="n" id="statTime">0.0</span><span class="t">秒</span></div>
         <div class="stat"><span class="n" id="statPulls">0</span><span class="t">引っぱり回数</span></div>
         <div class="stat"><span class="n" id="statJams">0</span><span class="t">引っかかり</span></div>
+        <div class="stat"><span class="n" id="statBreaks">0</span><span class="t">折れた回数</span></div>
       </div>
     </aside>
   </div>
@@ -254,6 +275,7 @@ var reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 var S = null;
 var cleared = {};          // セッション内のクリア記録
+var breakCount = 0;        // セッション内に剣を折った回数
 var soundOn = true;
 
 function newState(lv){
@@ -262,7 +284,8 @@ function newState(lv){
     dragging: false, started: false, clear: false,
     pulls: 0, jams: 0, time: 0, lastTick: 0,
     jammed: false, jamCool: 0, shake: 0, slipTo: -1,
-    clearAt: 0, statusKey: "", hintPulse: 0
+    clearAt: 0, statusKey: "", hintPulse: 0,
+    stress: 0, lastStrainAt: -1e9, broken: false, piece: null
   };
 }
 
@@ -281,6 +304,7 @@ function setLevel(lv){
   S = newState(lv);
   particles.length = 0;
   $("clearOverlay").classList.remove("show");
+  $("breakOverlay").classList.remove("show");
   chipBtns.forEach(function(b, i){
     b.setAttribute("aria-pressed", i === lv ? "true" : "false");
     b.innerHTML = "Lv" + (i+1) + (cleared[i] ? '<span class="star">★</span>' : "");
@@ -305,10 +329,11 @@ function updateStats(){
   $("statTime").textContent = S.time.toFixed(1);
   $("statPulls").textContent = S.pulls;
   $("statJams").textContent = S.jams;
+  $("statBreaks").textContent = breakCount;
 }
 
 /* ================= 音（合成） ================= */
-var AC = null, scrapeGain = null, scrapeFilter = null;
+var AC = null, scrapeGain = null, scrapeFilter = null, noiseBuf = null;
 function initAudio(){
   if (AC || !soundOn) return;
   try{
@@ -317,6 +342,7 @@ function initAudio(){
     var buf = AC.createBuffer(1, len, AC.sampleRate);
     var d = buf.getChannelData(0);
     for (var i = 0; i < len; i++) d[i] = Math.random()*2 - 1;
+    noiseBuf = buf;
     var src = AC.createBufferSource(); src.buffer = buf; src.loop = true;
     scrapeFilter = AC.createBiquadFilter(); scrapeFilter.type = "bandpass";
     scrapeFilter.frequency.value = 900; scrapeFilter.Q.value = 1.2;
@@ -337,7 +363,25 @@ function beep(freqFrom, freqTo, dur, type, vol, delay){
   o.connect(g); g.connect(AC.destination);
   o.start(t); o.stop(t + dur + .05);
 }
-function creak(){ beep(90 + Math.random()*60, 55, .22, "sawtooth", .05); }
+function creak(){
+  var st = S ? S.stress : 0;
+  beep(90 + st*260 + Math.random()*60, 55 + st*90, .22, "sawtooth", .05 + st*.06);
+}
+function snapSound(){
+  if (!AC || !soundOn) return;
+  if (noiseBuf){
+    var src = AC.createBufferSource(); src.buffer = noiseBuf;
+    var f = AC.createBiquadFilter(); f.type = "highpass"; f.frequency.value = 900;
+    var g = AC.createGain();
+    g.gain.setValueAtTime(.5, AC.currentTime);
+    g.gain.exponentialRampToValueAtTime(.0001, AC.currentTime + .28);
+    src.connect(f); f.connect(g); g.connect(AC.destination);
+    src.start(); src.stop(AC.currentTime + .3);
+  }
+  beep(2400, 700, .5, "triangle", .16);
+  beep(150, 45, .45, "sine", .22);
+  beep(3200, 1400, .35, "sine", .07, .04);
+}
 function thunk(){ beep(140, 70, .12, "triangle", .14); }
 function fanfare(){
   [523,659,784,1047,1319].forEach(function(f, i){ beep(f, f, .5, "triangle", .13, i*.11); });
@@ -361,22 +405,39 @@ function factors(){
 
 /* dyUp: 上方向への引っぱり量(px)。正=引く、負=押し戻す */
 function applyPull(dyUp){
-  if (S.clear || dyUp === 0) return;
+  if (S.clear || S.broken || dyUp === 0) return;
   var L = LEVELS[S.lv];
   var f = factors();
   if (dyUp > 0){
     S.p += dyUp * f.align * f.sf / L.pullPx;
-    var jamNow = f.err > L.tol;
-    if (jamNow){
+    var angleJam = f.err > L.tol;
+    var speedJam = S.speed > L.maxSpd;
+    if (angleJam){
       S.shake = Math.min(1, S.shake + dyUp * .02);
       spawnSparks(Math.min(6, 1 + dyUp * .15));
       if (!S.jammed && S.jamCool <= 0){ S.jams++; S.jamCool = .6; creak(); updateStats(); }
-    } else if (S.speed > L.maxSpd){
+    } else if (speedJam){
       S.shake = Math.min(.7, S.shake + dyUp * .012);
       spawnSparks(2);
       if (!S.jammed && S.jamCool <= 0){ S.jams++; S.jamCool = .6; creak(); updateStats(); }
     }
-    S.jammed = jamNow || S.speed > L.maxSpd;
+    S.jammed = angleJam || speedJam;
+    /* 無理に引くと剣に負荷がたまる。正しく引いている間はたまらない */
+    if (S.jammed && S.p < 1){
+      var ex = Math.max(0, f.err - L.tol) / Math.max(6, L.tol);       /* 角度のずれ具合 */
+      var sx = Math.max(0, S.speed - L.maxSpd) / Math.max(1, L.maxSpd); /* 速すぎ具合 */
+      var load = angleJam
+        ? 0.3 + Math.min(1.1, ex * 0.55) + Math.min(0.5, sx * 0.6)
+        : 0.08 + Math.min(0.4, sx * 0.5);
+      var durabilityPx = 3400 - S.lv * 220;   /* Lvが上がるほど折れやすい */
+      var prev = S.stress;
+      S.stress = Math.min(1, S.stress + Math.min(dyUp, 140) * load / durabilityPx);
+      S.lastStrainAt = performance.now();
+      [0.55, 0.78, 0.92].forEach(function(th){
+        if (prev < th && S.stress >= th) creak();
+      });
+      if (S.stress >= 1){ onBreak(); return; }
+    }
   } else {
     S.p += dyUp / L.pullPx * 0.7;   /* 押し戻し */
     S.jammed = false;
@@ -385,8 +446,50 @@ function applyPull(dyUp){
   if (S.p < 0) S.p = 0;
 }
 
+function onBreak(){
+  S.broken = true;
+  S.dragging = false; drag.id = null;
+  btnPull.held = false; keys.up = false;
+  canvas.classList.remove("grabbing");
+  breakCount++;
+  updateStats();
+  snapSound();
+  S.shake = 1;
+  /* 折れた上半分が吹っ飛ぶ */
+  var r = canvas.getBoundingClientRect();
+  var g = swordGeom(r.width, r.height);
+  var sign = S.angle >= targetAngle(S.lv, S.p) ? 1 : -1;
+  S.piece = {
+    x: g.guard.x, y: g.guard.y,
+    vx: g.dir.x * 170 + sign * 150, vy: -330,
+    rot: g.a, vr: sign * (2.6 + Math.random() * 1.4),
+    blade: g.vis, u: g.u, floor: r.height * 0.93, rest: false
+  };
+  spawnSparks(26);
+  burstShards(g);
+  setStatus("バキッ！！剣が折れてしまった…", "warn");
+  $("breakDetail").innerHTML =
+    "Lv" + (S.lv+1) + "「" + LEVELS[S.lv].name + "」で、" + Math.floor(S.p*100) + "%抜けたところで折れた<br>" +
+    "引っかかったら無理に引かず、角度を合わせ直そう";
+  var st = S;
+  setTimeout(function(){
+    if (S === st && S.broken) $("breakOverlay").classList.add("show");
+  }, 1050);
+}
+function burstShards(g){
+  for (var i = 0; i < 34; i++){
+    var ang = Math.random() * Math.PI * 2, sp = 60 + Math.random() * 300;
+    particles.push({
+      x: g.slit.x, y: g.slit.y - 6*g.u,
+      vx: Math.cos(ang) * sp, vy: Math.sin(ang) * sp - 160,
+      life: .7 + Math.random() * .7, t: 0, size: 1.6 + Math.random() * 2.6,
+      color: ["#cfe0f7","#9fb6d8","#ffd968","#eef5ff"][i % 4], grav: 720
+    });
+  }
+}
+
 function refreshStatus(){
-  if (S.clear) return;
+  if (S.clear || S.broken) return;
   var L = LEVELS[S.lv], f = factors();
   if (!S.started){ if (S.hintPulse <= 0) setStatus("柄をつかんで、上へ引っぱろう", ""); return; }
   if (!S.dragging && !btnPull.held && !keys.up){
@@ -394,9 +497,14 @@ function refreshStatus(){
     else setStatus("もう一度つかんで引っぱろう", "");
     return;
   }
-  if (f.err > L.tol){
+  if (S.stress > 0.72 && S.jammed){
+    setStatus("ミシミシ…！折れそう！手をゆるめて角度を合わせて！", "warn");
+  } else if (f.err > L.tol){
     var dir = f.target > S.angle ? "右 ▶" : "◀ 左";
-    setStatus("ガガッ！引っかかってる。剣を" + dir + "へ傾けて", "warn");
+    if (S.stress > 0.4)
+      setStatus("剣がきしんでる！無理に引くと折れる。剣を" + dir + "へ傾けて", "warn");
+    else
+      setStatus("ガガッ！引っかかってる。剣を" + dir + "へ傾けて", "warn");
   } else if (S.speed > 30 && S.speed < L.minSpd){
     setStatus("もっと勢いよく引っぱって！", "warn");
   } else if (S.speed > L.maxSpd){
@@ -456,7 +564,7 @@ function distToSeg(px, py, x1, y1, x2, y2){
 canvas.addEventListener("pointerdown", function(e){
   initAudio();
   if (AC && AC.state === "suspended") AC.resume();
-  if (S.clear) return;
+  if (S.clear || S.broken) return;
   var pos = canvasPos(e);
   var g = swordGeom(pos.w, pos.h);
   var d = distToSeg(pos.x, pos.y, g.slit.x, g.slit.y, g.pommel.x, g.pommel.y);
@@ -499,7 +607,7 @@ canvas.addEventListener("pointercancel", endDrag);
 
 function releaseSlip(){
   var L = LEVELS[S.lv];
-  if (!S.clear && L.slip > 0 && S.p > 0.01){
+  if (!S.clear && !S.broken && L.slip > 0 && S.p > 0.01){
     S.slipTo = Math.max(0, S.p - L.slip);
   }
 }
@@ -513,7 +621,7 @@ function holdable(el, on, off){
   ["pointerup","pointercancel"].forEach(function(ev){ el.addEventListener(ev, function(){ off(); }); });
 }
 holdable($("pullBtn"),
-  function(){ if (!S.clear){ btnPull.held = true; btnPull.vel = 0; S.slipTo = -1; if(!S.started) S.started = true; S.pulls++; updateStats(); thunk(); } },
+  function(){ if (!S.clear && !S.broken){ btnPull.held = true; btnPull.vel = 0; S.slipTo = -1; if(!S.started) S.started = true; S.pulls++; updateStats(); thunk(); } },
   function(){ if (btnPull.held){ btnPull.held = false; releaseSlip(); } });
 holdable($("tiltL"), function(){ tiltHeld.l = true; }, function(){ tiltHeld.l = false; });
 holdable($("tiltR"), function(){ tiltHeld.r = true; }, function(){ tiltHeld.r = false; });
@@ -522,7 +630,7 @@ window.addEventListener("keydown", function(e){
   if (e.repeat) { if (["ArrowUp","ArrowLeft","ArrowRight"].indexOf(e.key) >= 0) e.preventDefault(); return; }
   if (e.key === "ArrowUp"){
     initAudio();
-    if (!S.clear && !keys.up){ keys.up = true; btnPull.vel = 0; S.slipTo = -1; if(!S.started) S.started = true; S.pulls++; updateStats(); }
+    if (!S.clear && !S.broken && !keys.up){ keys.up = true; btnPull.vel = 0; S.slipTo = -1; if(!S.started) S.started = true; S.pulls++; updateStats(); }
     e.preventDefault();
   }
   if (e.key === "ArrowLeft"){ keys.l = true; e.preventDefault(); }
@@ -536,6 +644,7 @@ window.addEventListener("keyup", function(e){
 
 $("resetBtn").addEventListener("click", function(){ setLevel(S.lv); });
 $("againBtn").addEventListener("click", function(){ setLevel(S.lv); });
+$("breakAgainBtn").addEventListener("click", function(){ setLevel(S.lv); });
 $("nextBtn").addEventListener("click", function(){ if (S.lv < 9) setLevel(S.lv + 1); });
 $("soundBtn").addEventListener("click", function(){
   soundOn = !soundOn;
@@ -657,7 +766,7 @@ function draw(now){
   ctx.beginPath(); ctx.ellipse(w/2, h*1.02, w*.72, h*.34, 0, 0, 6.29); ctx.fill();
 
   /* 剣の後光（抜けるほど強く） */
-  var glowA = .12 + S.p*.5 + (S.clear ? .3 : 0);
+  var glowA = S.broken ? .05 : .12 + S.p*.5 + (S.clear ? .3 : 0);
   var gx = g.guard.x, gy = g.guard.y - 30*u;
   var glow = ctx.createRadialGradient(gx, gy, 8, gx, gy, (150 + S.p*190)*u + 60);
   glow.addColorStop(0, "rgba(255,217,104," + glowA + ")");
@@ -679,15 +788,20 @@ function draw(now){
   /* 岩 */
   drawRock(w, h, g, t);
 
-  /* 剣（揺れ付き） */
+  /* 剣（揺れ付き）／折れたら切り株＋吹っ飛ぶ上半分 */
   var shakeX = reduced ? 0 : (Math.random()-.5) * S.shake * 7;
   ctx.save(); ctx.translate(shakeX, 0);
-  drawSword(g, t);
+  if (S.broken){
+    drawStub(g);
+    drawBrokenPiece(t);
+  } else {
+    drawSword(g, t);
+  }
   ctx.restore();
 
   /* 傾ける方向の矢印（引っかかり中） */
   var L = LEVELS[S.lv], f = factors();
-  if (!S.clear && S.started && f.err > L.tol && (S.dragging || btnPull.held || keys.up)){
+  if (!S.clear && !S.broken && S.started && f.err > L.tol && (S.dragging || btnPull.held || keys.up)){
     var dirSign = f.target > S.angle ? 1 : -1;
     var ax = g.pommel.x + dirSign * 64*u, ay = g.pommel.y;
     ctx.save();
@@ -702,7 +816,7 @@ function draw(now){
   }
 
   /* つかむヒントの輪 */
-  if (!S.clear && !S.dragging && (!S.started || S.hintPulse > 0)){
+  if (!S.clear && !S.broken && !S.dragging && (!S.started || S.hintPulse > 0)){
     var pulse = reduced ? .5 : (Math.sin(t*3.2)*.5 + .5);
     ctx.save();
     ctx.strokeStyle = "rgba(255,217,104," + (.55 + pulse*.45) + ")";
@@ -745,7 +859,7 @@ function draw(now){
   ctx.globalAlpha = 1;
 
   /* 抜け具合に応じた光の粒が隙間から */
-  if (S.p > .02 && !S.clear && !reduced && Math.random() < S.p*.5){
+  if (S.p > .02 && !S.clear && !S.broken && !reduced && Math.random() < S.p*.5){
     particles.push({
       x: g.slit.x + (Math.random()-.5)*30*u, y: g.slit.y - 4,
       vx: (Math.random()-.5)*36, vy: -40 - Math.random()*70,
@@ -805,7 +919,7 @@ function drawRock(w, h, g, t){
   });
 
   /* 岩の中の隙間（光る道筋） */
-  if (!S.clear){
+  if (!S.clear && !S.broken){
     var L = LEVELS[S.lv];
     ctx.save();
     ctx.strokeStyle = "rgba(255,217,104," + (0.35 + L.guide*0.55) + ")";
@@ -861,9 +975,15 @@ function drawSword(g, t){
   var bob = S.clear && !reduced ? Math.sin(t*1.8) * 6*u : 0;
   var base = {x: g.slit.x + dir.x*bob, y: g.slit.y + dir.y*bob};
   var guard = {x: base.x + dir.x*g.vis, y: base.y + dir.y*g.vis};
+  /* 負荷がたまるほど剣がしなる（岩の口が支点） */
+  var bendSign = S.angle >= targetAngle(S.lv, S.p) ? 1 : -1;
+  var bend = S.stress * S.stress * 36 * u * bendSign
+           + (reduced ? 0 : Math.sin(t*46) * S.stress * 2.6 * u);
   function pt(along, side){
-    return {x: base.x + dir.x*along + perp.x*side,
-            y: base.y + dir.y*along + perp.y*side};
+    var frac = Math.max(0, Math.min(1, along / (g.vis + 94*u)));
+    var off = side + bend * Math.pow(frac, 1.6);
+    return {x: base.x + dir.x*along + perp.x*off,
+            y: base.y + dir.y*along + perp.y*off};
   }
   /* 刀身（岩から出ている分だけ） */
   var bw = 12.5*u;               /* 刀身の半分の幅 */
@@ -880,6 +1000,27 @@ function drawSword(g, t){
   ctx.moveTo(b1.x, b1.y); ctx.lineTo(b2.x, b2.y); ctx.lineTo(b3.x, b3.y); ctx.lineTo(b4.x, b4.y);
   ctx.closePath(); ctx.fill();
   ctx.restore();
+  /* 負荷で入るひび割れ（岩の口の近く） */
+  if (S.stress > 0.3){
+    var crackLines = [
+      [[4,-1],[10,.2],[16,-.5],[24,.45]],
+      [[8,.9],[15,-.15],[22,.7]],
+      [[2,.3],[9,-.8],[18,-.1],[28,-.75]]
+    ];
+    var shown = S.stress > 0.78 ? 3 : S.stress > 0.52 ? 2 : 1;
+    ctx.save();
+    ctx.strokeStyle = "rgba(30,38,58," + (0.35 + S.stress*0.6) + ")";
+    ctx.lineWidth = Math.max(1.1, 1.9*u);
+    for (var ci = 0; ci < shown; ci++){
+      ctx.beginPath();
+      crackLines[ci].forEach(function(cp, pi){
+        var pp = pt(cp[0]*u, cp[1]*bw);
+        if (pi === 0) ctx.moveTo(pp.x, pp.y); else ctx.lineTo(pp.x, pp.y);
+      });
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
   /* 刀身の中心線とルーン */
   var c1 = pt(g.vis - 4*u, 0), c2 = pt(0, 0);
   ctx.strokeStyle = "rgba(90,115,160,.65)"; ctx.lineWidth = Math.max(1, 1.6*u);
@@ -941,6 +1082,80 @@ function drawSword(g, t){
   ctx.beginPath(); ctx.arc(pom.x - 2.4*u, pom.y - 2.4*u, 2.2*u, 0, 6.29); ctx.fill();
 }
 
+/* 岩に残った刀身の切り株 */
+function drawStub(g){
+  var u = g.u, dir = g.dir, perp = g.perp;
+  function pt(along, side){
+    return {x: g.slit.x + dir.x*along + perp.x*side,
+            y: g.slit.y + dir.y*along + perp.y*side};
+  }
+  var bw = 11*u, top = 30*u;
+  var jag = [[-1,0],[-.55,.45],[-.1,.12],[.35,.6],[.7,.2],[1,.42]];
+  ctx.fillStyle = "#a9bedd";
+  ctx.beginPath();
+  var start = pt(-6*u, -bw); ctx.moveTo(start.x, start.y);
+  jag.forEach(function(j){
+    var p = pt(top + j[1]*14*u, j[0]*bw);
+    ctx.lineTo(p.x, p.y);
+  });
+  var end = pt(-6*u, bw); ctx.lineTo(end.x, end.y);
+  ctx.closePath(); ctx.fill();
+  ctx.strokeStyle = "rgba(30,38,58,.7)"; ctx.lineWidth = Math.max(1.1, 1.8*u);
+  ctx.beginPath();
+  [[6,-.8],[14,.1],[22,-.5]].forEach(function(cp, i){
+    var p = pt(cp[0]*u, cp[1]*bw);
+    if (i === 0) ctx.moveTo(p.x, p.y); else ctx.lineTo(p.x, p.y);
+  });
+  ctx.stroke();
+}
+
+/* 吹っ飛んだ上半分（鍔・柄・折れた刀身） */
+function drawBrokenPiece(t){
+  var pc = S.piece;
+  if (!pc) return;
+  var u = pc.u;
+  ctx.save();
+  ctx.translate(pc.x, pc.y);
+  ctx.rotate(pc.rot);
+  /* 折れた刀身（下向き、端はギザギザ） */
+  var bw = 12.5*u, bl = Math.max(26*u, pc.blade);
+  var grad = ctx.createLinearGradient(-bw, 0, bw, 0);
+  grad.addColorStop(0, "#9fb6d8"); grad.addColorStop(.45, "#eef5ff"); grad.addColorStop(1, "#7e97bd");
+  ctx.fillStyle = grad;
+  ctx.beginPath();
+  ctx.moveTo(-bw, 0); ctx.lineTo(bw, 0); ctx.lineTo(bw*.82, bl);
+  [[.45,.72],[.1,1],[-.3,.66],[-.65,.95],[-.85,.7]].forEach(function(j){
+    ctx.lineTo(j[0]*bw, bl + (j[1]-.7)*16*u);
+  });
+  ctx.closePath(); ctx.fill();
+  /* 鍔 */
+  var goldGrad = ctx.createLinearGradient(-50*u, 0, 50*u, 0);
+  goldGrad.addColorStop(0, "#a8740f"); goldGrad.addColorStop(.5, "#ffd968"); goldGrad.addColorStop(1, "#a8740f");
+  ctx.fillStyle = goldGrad;
+  ctx.beginPath();
+  ctx.moveTo(-50*u, -8*u); ctx.lineTo(50*u, -8*u);
+  ctx.lineTo(43*u, 8*u); ctx.lineTo(-43*u, 8*u);
+  ctx.closePath(); ctx.fill();
+  ctx.fillStyle = "#e23b4e";
+  ctx.beginPath(); ctx.arc(0, 0, 6.4*u, 0, 6.29); ctx.fill();
+  /* 柄 */
+  ctx.fillStyle = "#4a2c1c";
+  ctx.fillRect(-10.5*u, -80*u, 21*u, 72*u);
+  ctx.strokeStyle = "#7a4b2a"; ctx.lineWidth = Math.max(1.4, 2.6*u);
+  for (var wi = 0; wi < 5; wi++){
+    ctx.beginPath();
+    ctx.moveTo(-10.5*u, -(16 + wi*13)*u);
+    ctx.lineTo(10.5*u, -(25 + wi*13)*u);
+    ctx.stroke();
+  }
+  /* 柄頭 */
+  ctx.fillStyle = goldGrad;
+  ctx.beginPath(); ctx.arc(0, -94*u, 15*u, 0, 6.29); ctx.fill();
+  ctx.fillStyle = "#e23b4e";
+  ctx.beginPath(); ctx.arc(0, -94*u, 7*u, 0, 6.29); ctx.fill();
+  ctx.restore();
+}
+
 /* ================= HUD更新 ================= */
 function updateHUD(){
   var L = LEVELS[S.lv], f = factors();
@@ -962,6 +1177,13 @@ function updateHUD(){
   sn.className = "needle " + (S.speed < 25 ? "" : spdOK ? "good" : "bad");
   $("spdVal").textContent = S.speed < 25 ? "緑ゾーンで引こう" :
     spdOK ? "いい速さ！" : (S.speed < L.minSpd ? "遅い…" : "速すぎ！");
+  var dura = $("duraFill");
+  dura.style.width = ((1 - S.stress) * 100).toFixed(1) + "%";
+  dura.className = "fill dura" + (S.broken || S.stress > 0.72 ? " danger" : S.stress > 0.4 ? " warn" : "");
+  $("duraVal").textContent = S.broken ? "折れた" :
+    S.stress > 0.72 ? "折れそう！！" :
+    S.stress > 0.4 ? "きしんでる…" :
+    S.stress > 0.12 ? "少し負荷" : "丈夫";
 }
 
 /* ================= メインループ ================= */
@@ -970,7 +1192,7 @@ function loop(now){
   var dt = Math.min(.05, (now - lastFrame) / 1000);
   lastFrame = now;
 
-  if (S.started && !S.clear){
+  if (S.started && !S.clear && !S.broken){
     S.time += dt;
     if ((S.time * 10 | 0) !== ((S.time - dt) * 10 | 0)) updateStats();
   }
@@ -984,7 +1206,7 @@ function loop(now){
   if (tiltHeld.r || keys.r) S.angle = Math.min(42, S.angle + tiltRate*dt);
 
   /* 引っぱるボタン／↑キー：速さがだんだん上がるので、離して調整 */
-  if ((btnPull.held || keys.up) && !S.clear){
+  if ((btnPull.held || keys.up) && !S.clear && !S.broken){
     btnPull.vel = Math.min(980, btnPull.vel + 620*dt);
     S.speed = S.speed*.6 + btnPull.vel*.4;
     applyPull(btnPull.vel * dt);
@@ -995,8 +1217,25 @@ function loop(now){
     S.speed *= Math.exp(-dt*2.2);  /* ドラッグ中でも止まれば速さは落ちる */
   }
 
+  /* 負荷は、無理引きをやめれば少しずつ抜けていく */
+  if (!S.broken && S.stress > 0 && performance.now() - S.lastStrainAt > 350){
+    S.stress = Math.max(0, S.stress - dt * 0.11);
+  }
+
+  /* 折れた上半分の落下 */
+  if (S.broken && S.piece && !S.piece.rest){
+    var pc = S.piece;
+    pc.vy += 950 * dt;
+    pc.x += pc.vx * dt; pc.y += pc.vy * dt; pc.rot += pc.vr * dt;
+    if (pc.y > pc.floor){
+      pc.y = pc.floor;
+      if (Math.abs(pc.vy) > 180){ pc.vy *= -0.38; pc.vx *= 0.6; pc.vr *= 0.5; thunk(); }
+      else { pc.rest = true; pc.vy = 0; pc.vx = 0; pc.vr = 0; }
+    }
+  }
+
   /* 手を離したときの戻り */
-  if (S.slipTo >= 0 && !S.dragging && !btnPull.held && !keys.up){
+  if (S.slipTo >= 0 && !S.broken && !S.dragging && !btnPull.held && !keys.up){
     S.p += (S.slipTo - S.p) * Math.min(1, dt*7);
     if (Math.abs(S.p - S.slipTo) < .0006){ S.p = S.slipTo; S.slipTo = -1; }
   }
@@ -1004,7 +1243,7 @@ function loop(now){
   /* こすれる音 */
   if (scrapeGain && AC){
     var target = 0;
-    if (soundOn && !S.clear && (S.dragging || btnPull.held || keys.up) && S.speed > 40){
+    if (soundOn && !S.clear && !S.broken && (S.dragging || btnPull.held || keys.up) && S.speed > 40){
       target = Math.min(.16, S.speed / 4200) * (S.jammed ? 1.5 : 1);
       scrapeFilter.frequency.value = S.jammed ? 420 : 750 + S.p*700;
     }
